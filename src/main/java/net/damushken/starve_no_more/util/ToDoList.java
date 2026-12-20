@@ -1,0 +1,21 @@
+package net.damushken.starve_no_more.util;
+
+public class ToDoList {
+
+    /*
+
+    ON CHUNK GENERATION SPAWN BOOST
+    CERTAIN PASSIVE MOBS SPAWN BOOST
+    RAISED MAX CAP
+    BABY BONEMEAL SPAWN
+    DAWN BREEDABLE OFFSPRINGS
+    FASTER HAY BALE GROWTH
+    PLUMP
+    GOATS DROP
+    CONFIG
+
+    MOD ICON AND POLISHING
+
+     */
+
+}
