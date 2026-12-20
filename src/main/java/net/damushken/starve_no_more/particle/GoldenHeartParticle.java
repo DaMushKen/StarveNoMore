@@ -42,7 +42,7 @@ public class GoldenHeartParticle extends SingleQuadParticle {
     }
 
     public float getQuadSize(float tickProgress) {
-        return this.quadSize * Mth.clamp(((float)this.age + tickProgress) / (float)this.lifetime * 32.0F, 0.0F, 1.0F);
+        return this.quadSize * Mth.clampedLerp(((float)this.age + tickProgress) / (float)this.lifetime * 32.0F, 0.0F, 1.0F);
     }
 
     public static class Factory implements ParticleProvider<SimpleParticleType> {

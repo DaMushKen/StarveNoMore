@@ -85,7 +85,7 @@ public class BoneMealItemMixin {
                     1, 0.1, 0.1, 0.1, 0.01);
 
             serverWorld.playSound(null, passiveEntity.getX(), passiveEntity.getY(), passiveEntity.getZ(),
-                    SoundEvents.SUSPICIOUS_GRAVEL_FALL, passiveEntity.getSoundSource(),
+                    SoundEvents.SUSPICIOUS_GRAVEL.fallSound().get(), passiveEntity.getSoundSource(),
                     3.0f, 1.0f);
 
         }

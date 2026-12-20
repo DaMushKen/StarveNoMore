@@ -170,7 +170,7 @@ public abstract class AgeableMobMixin implements PlumpAccess {
             if (self.level() instanceof ServerLevel serverWorld) {
 
                 serverWorld.playSound(null, self.getX(), self.getY(), self.getZ(),
-                        SoundEvents.FUNGUS_BREAK, self.getSoundSource(),
+                        SoundEvents.FUNGUS.breakSound().get(), self.getSoundSource(),
                         5.0f, 0.5f);
 
                 serverWorld.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,

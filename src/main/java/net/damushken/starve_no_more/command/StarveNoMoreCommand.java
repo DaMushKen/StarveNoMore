@@ -9,8 +9,12 @@ import net.damushken.starve_no_more.util.MobCapManager;
 import net.damushken.starve_no_more.util.PlumpAccess;
 import net.damushken.starve_no_more.util.PlumpUtil;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.*;
@@ -21,7 +25,7 @@ public class StarveNoMoreCommand {
                                 CommandBuildContext registryAccess) {
 
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("starvenomore")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
 
         root.then(intGamerule("set_creature_max_capacity",
                 ModConfig.CAP_MIN, ModConfig.CAP_MAX, ModConfig.CREATURE_DEFAULT,
@@ -138,9 +142,9 @@ public class StarveNoMoreCommand {
                             resetMessage(ctx.getSource(), name, String.valueOf(def));
                             return 1;
                         }))
-                .then(Commands.argument("value", IntegerArgumentType.integer(min, max))
+                .then(Commands.argument("value", IntegerArgument.integer(min, max))
                         .executes(ctx -> {
-                            int value = IntegerArgumentType.getInteger(ctx, "value");
+                            int value = IntegerArgument.getInteger(ctx, "value");
                             ModConfig cfg = ModConfig.get();
                             setter.accept(cfg, value);
                             cfg.save();
@@ -168,9 +172,9 @@ public class StarveNoMoreCommand {
                             resetMessage(ctx.getSource(), name, String.valueOf(def));
                             return 1;
                         }))
-                .then(Commands.argument("value", FloatArgumentType.floatArg(min, max))
+                .then(Commands.argument("value", FloatArgument.floatArg(min, max))
                         .executes(ctx -> {
-                            float value = FloatArgumentType.getFloat(ctx, "value");
+                            float value = FloatArgument.getFloat(ctx, "value");
                             ModConfig cfg = ModConfig.get();
                             setter.accept(cfg, value);
                             cfg.save();
@@ -197,9 +201,9 @@ public class StarveNoMoreCommand {
                             resetMessage(ctx.getSource(), name, String.valueOf(def));
                             return 1;
                         }))
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(Commands.argument("value", BooleanArgument.bool())
                         .executes(ctx -> {
-                            boolean value = BoolArgumentType.getBool(ctx, "value");
+                            boolean value = BooleanArgument.getBool(ctx, "value");
                             ModConfig cfg = ModConfig.get();
                             setter.accept(cfg, value);
                             cfg.save();
