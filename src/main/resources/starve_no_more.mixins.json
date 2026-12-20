@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.damushken.starve_no_more.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "SpawnSettingsMixin",
+    "MobCategoryAccessor",
+    "BoneMealItemMixin",
+    "AnimalMixin",
+    "AgeableMobMixin",
+    "AnimalPlumpMixin",
+    "EntityPlumpSoundMixin",
+    "FollowTemptationPlumpMixin",
+    "TemptGoalPlumpMixin",
+    "GoatDropsMixin"
+  ],
+  "client": [
+    "LivingEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
