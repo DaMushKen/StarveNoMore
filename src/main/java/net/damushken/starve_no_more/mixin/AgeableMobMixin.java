@@ -1,0 +1,184 @@
+package net.damushken.starve_no_more.mixin;
+
+import net.damushken.starve_no_more.StarveNoMore;
+import net.damushken.starve_no_more.command.ModConfig;
+import net.damushken.starve_no_more.util.ModAttachments;
+import net.damushken.starve_no_more.util.ModTags;
+import net.damushken.starve_no_more.util.PlumpAccess;
+import net.damushken.starve_no_more.util.PlumpUtil;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SpellParticleOption;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(AgeableMob.class)
+public abstract class AgeableMobMixin implements PlumpAccess {
+
+    @Unique
+    private float starvenomore$growthAccumulator = 0f;
+    @Unique
+    private int starvenomore$ticksSinceBreed = 0;
+
+    @Unique
+    private ModAttachments.PlumpState starvenomore$state() {
+        return ((AgeableMob) (Object) this).getData(ModAttachments.PLUMP_STATE);
+    }
+
+    /** Only syncs when something actually changed. */
+    @Unique
+    private void starvenomore$update(java.util.function.UnaryOperator<ModAttachments.PlumpState> change) {
+        AgeableMob self = (AgeableMob) (Object) this;
+        ModAttachments.PlumpState old = self.getData(ModAttachments.PLUMP_STATE);
+        ModAttachments.PlumpState next = change.apply(old);
+        if (!next.equals(old)) {
+            self.setData(ModAttachments.PLUMP_STATE, next);
+        }
+    }
+
+    @Override
+    public boolean starvenomore$isEffectivelyPlumpSynced() { return starvenomore$state().effectivePlump(); }
+
+    @Override
+    public void starvenomore$setEffectivelyPlumpSynced(boolean value) {
+        starvenomore$update(s -> new ModAttachments.PlumpState(s.plump(), s.playerLineage(), value, s.scale()));
+    }
+
+    @Override
+    public float starvenomore$getSyncedScale() { return starvenomore$state().scale(); }
+
+    @Override
+    public void starvenomore$setSyncedScale(float scale) {
+        starvenomore$update(s -> new ModAttachments.PlumpState(s.plump(), s.playerLineage(), s.effectivePlump(), scale));
+    }
+
+    @Override
+    public boolean starvenomore$isPlayerLineage() { return starvenomore$state().playerLineage(); }
+
+    @Override
+    public void starvenomore$setPlayerLineage(boolean value) {
+        starvenomore$update(s -> new ModAttachments.PlumpState(s.plump(), value, s.effectivePlump(), s.scale()));
+    }
+
+    @Override
+    public boolean starvenomore$isPlump() { return starvenomore$state().plump(); }
+
+    @Override
+    public void starvenomore$setPlump(boolean plump) {
+        starvenomore$update(s -> new ModAttachments.PlumpState(plump, s.playerLineage(), s.effectivePlump(), s.scale()));
+    }
+
+    @Override
+    public void starvenomore$resetBreedTimer() {
+        this.starvenomore$ticksSinceBreed = 0;
+        this.starvenomore$setPlump(false);
+    }
+
+    @Inject(method = "aiStep", at = @At("TAIL"))
+    private void starvenomore$onTickMovement(CallbackInfo ci) {
+        AgeableMob self = (AgeableMob)(Object) this;
+        if (self.level().isClientSide()) return;
+
+        ModConfig cfg = ModConfig.get();
+
+        // HAYBALE GROWTH
+        if (self.isBaby() && cfg.doOnHaybaleFasterBabyGrowth) {
+            BlockPos below = self.blockPosition().below();
+            if (self.level().getBlockState(below).getBlock() == Blocks.HAY_BLOCK) {
+                if (self.level() instanceof ServerLevel serverWorld) {
+                    serverWorld.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            self.getX(), self.getY() + 0.5, self.getZ(),
+                            1, 0.3, 0.3, 0.3, 0.0);
+                }
+                starvenomore$growthAccumulator += cfg.onHaybaleFasterBabyGrowthMultiplier / 100f;
+                while (starvenomore$growthAccumulator >= 1f) {
+                    starvenomore$growthAccumulator -= 1f;
+                    int age = self.getAge();
+                    if (age < 0) self.setAge(Math.min(age + 1, 0));
+                }
+            }
+        }
+
+        // Recompute + sync effective plump state every tick
+        // This lets clients (especially on dedicated servers, where ModConfig
+        // is not directly readable) always show the correct plump visuals
+        // without needing config access themselves.
+        boolean effective = PlumpUtil.isEffectivelyPlump(self);
+        if (starvenomore$isEffectivelyPlumpSynced() != effective) {
+            starvenomore$setEffectivelyPlumpSynced(effective);
+        }
+        if (effective) {
+            float currentScale = cfg.plumpScale;
+            if (starvenomore$getSyncedScale() != currentScale) {
+                starvenomore$setSyncedScale(currentScale);
+            }
+        }
+
+        // PLUMP TRACKING
+        if (self.isBaby() || starvenomore$isPlump()) return;
+        if (!self.getType().is(ModTags.Entities.CAN_PLUMP)) return;
+        if (!cfg.doPlump) return;
+        if (self instanceof Goat && !cfg.doGoatsDropAndPlump) return;
+        if (!cfg.doWildPlump && !starvenomore$isPlayerLineage()) return;
+
+        starvenomore$ticksSinceBreed++;
+        int thresholdTicks = cfg.plumpDays * 24000;
+        if (starvenomore$ticksSinceBreed >= thresholdTicks) {
+            starvenomore$setPlump(true);
+
+            if (self.level() instanceof ServerLevel serverWorld) {
+
+                serverWorld.playSound(null, self.getX(), self.getY(), self.getZ(),
+                        SoundEvents.FUNGUS_BREAK, self.getSoundSource(),
+                        5.0f, 0.5f);
+
+                serverWorld.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        self.getX(), self.getY() + 0.2, self.getZ(),
+                        16, 0.7, 0.1, 0.7, 0);
+
+
+
+                serverWorld.sendParticles(
+                        SpellParticleOption.create(
+                                ParticleTypes.EFFECT, 0xFFFFFF, 1.0F),
+                        self.getX(), self.getY() + 0.5, self.getZ(),
+                        24, 0.4, 1.0, 0.4, 0.05);
+
+            }
+
+        }
+
+
+    }
+
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void starvenomore$writePlump(ValueOutput nbt, CallbackInfo ci) {
+        nbt.putInt("StarveNoMoreTicksSinceBreed", starvenomore$ticksSinceBreed);
+        nbt.putBoolean("StarveNoMorePlump", starvenomore$isPlump());
+        nbt.putBoolean("StarveNoMorePlayerLineage", starvenomore$isPlayerLineage());
+    }
+
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void starvenomore$readPlump(ValueInput nbt, CallbackInfo ci) {
+        starvenomore$ticksSinceBreed = nbt.getIntOr("StarveNoMoreTicksSinceBreed", 0);
+        starvenomore$setPlump(nbt.getBooleanOr("StarveNoMorePlump", false));
+        starvenomore$setPlayerLineage(nbt.getBooleanOr("StarveNoMorePlayerLineage", false));
+    }
+
+}
